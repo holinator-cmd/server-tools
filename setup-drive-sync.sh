@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =====================================================================
-#  Google Drive složka → GitHub repo (automaticky každých 5 minut).
+#  Google Drive složka → GitHub repo (automaticky každou minutu).
 #
 #  Spouštět NA SERVERU s rclone (SSH), jednorázově:
 #    bash <(curl -fsSL https://raw.githubusercontent.com/holinator-cmd/server-tools/main/setup-drive-sync.sh) VLASTNIK/REPO REMOTE:SLOZKA
@@ -11,7 +11,7 @@
 #      Drivu (oprávnění drive.file by viděl jen soubory, které vytvořil sám rclone),
 #   2) vytvoří deploy key (server → GitHub, zápis), vypíše ho a počká,
 #   3) založí pracovní kopii v ~/drive-sync/<repo> a skript ~/drive-sync/<repo>.sh,
-#   4) nastaví cron (každých 5 min) a provede první synchronizaci.
+#   4) nastaví cron (každou minutu) a provede první synchronizaci.
 #  Zrcadlí Drive → GitHub: co na Drivu smažeš, zmizí i z repa (historie v gitu zůstane).
 #  Soubory > 95 MB GitHub nepřijme → přeskočí se a vypíšou do _PRESKOCENO.txt v repu.
 # =====================================================================
@@ -90,7 +90,7 @@ git -C "$WORK" config user.email "drive-sync@$(hostname)"
 
 cat > "$RUN" <<EOF
 #!/usr/bin/env bash
-# Google Drive ($SRC) → GitHub ($REPO). Spouští cron každých 5 minut.
+# Google Drive ($SRC) → GitHub ($REPO). Spouští cron každou minutu.
 # Ručně:  bash $RUN      Log: $BASE/$NAME.log
 set -euo pipefail
 exec 9>"/tmp/drive-sync-$NAME.lock"; flock -n 9 || exit 0
@@ -118,11 +118,11 @@ chmod +x "$RUN"
 
 # ---------------------------------------------------------------------
 echo "== 4/4 Cron + první synchronizace"
-( crontab -l 2>/dev/null | grep -vF "$RUN"; echo "*/5 * * * * $RUN >> $BASE/$NAME.log 2>&1" ) | crontab -
+( crontab -l 2>/dev/null | grep -vF "$RUN"; echo "* * * * * $RUN >> $BASE/$NAME.log 2>&1" ) | crontab -
 bash "$RUN" | tee -a "$BASE/$NAME.log"
 echo
 echo "=================================================================="
-echo " HOTOVO: $SRC → https://github.com/$REPO (každých 5 minut)"
+echo " HOTOVO: $SRC → https://github.com/$REPO (každou minutu)"
 echo " - Podklady nahrávej do složky '${SRC#*:}' na Google Drivu."
 echo " - Log: $BASE/$NAME.log    Ručně hned: bash $RUN"
 echo " - Napiš Claudovi, že je hotovo."
