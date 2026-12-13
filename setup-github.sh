@@ -49,8 +49,14 @@ hr() { echo "------------------------------------------------------------------"
 echo "== 1/4 SSH klíče"
 install -m 700 -d "$SSHD"
 [ -f "$GH_KEY" ] || ssh-keygen -q -t ed25519 -N "" -C "$(hostname) → GitHub ($REPO)" -f "$GH_KEY"
-rm -f "$ACT_KEY" "$ACT_KEY.pub"
-ssh-keygen -q -t ed25519 -N "" -C "$ACT_TAG" -f "$ACT_KEY"
+# Klíč pro Actions: když zbyl z přerušeného běhu (je v GitHub secrets), použije se znovu.
+if [ -f "$ACT_KEY" ] && [ -f "$ACT_KEY.pub" ]; then
+  REUSED=1
+  echo "   (používám klíče z předchozího přerušeného běhu – na GitHubu nic neměň)"
+else
+  REUSED=0
+  ssh-keygen -q -t ed25519 -N "" -C "$ACT_TAG" -f "$ACT_KEY"
+fi
 
 if ! grep -q "^Host $ALIAS\$" "$SSHD/config" 2>/dev/null; then
   printf '\nHost %s\n  HostName github.com\n  User git\n  IdentityFile %s\n  IdentitiesOnly yes\n' "$ALIAS" "$GH_KEY" >> "$SSHD/config"
@@ -87,7 +93,11 @@ echo
 echo "$KNOWN_LINE"
 echo
 hr
-pause "Vlož deploy key (A) a oba secrets (B)"
+if [ "$REUSED" = 1 ]; then
+  pause "Pokud už deploy key (A) i oba secrets (B) na GitHubu jsou, nic nevkládej"
+else
+  pause "Vlož deploy key (A) a oba secrets (B)"
+fi
 
 gh_ok() { local out; out=$(ssh -T -o BatchMode=yes "$ALIAS" 2>&1 || true); grep -q "successfully authenticated" <<< "$out"; }
 until gh_ok; do pause "GitHub deploy key zatím nepřijal – zkontroluj krok A"; done
